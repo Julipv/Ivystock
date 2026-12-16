@@ -20,6 +20,37 @@ export const formatDate = (value: string) => date.format(new Date(value));
 export const formatWeekday = (value: Date) => weekday.format(value);
 export const localDay = (value: Date) => value.toLocaleDateString("en-CA");
 
+// Fechas de solo día (AAAA-MM-DD): se leen en hora local para que no se corran un día por la zona horaria.
+const parseDay = (value: string) => {
+  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+export const formatDay = (value: string) => date.format(parseDay(value));
+/** Días desde hoy hasta ese día (negativo si ya pasó). */
+export const daysFromToday = (value: string) => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((parseDay(value).getTime() - today.getTime()) / 86_400_000);
+};
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Días antes de la fecha de pago en que se empieza a avisar. */
+export const DUE_SOON_DAYS = 3;
+/** Aviso de la fecha de pago de un fiado: vencido, vence pronto o fecha lejana. */
+export function dueStatus(value: string | null | undefined): { label: string; tone: Tone; rank: number } | null {
+  if (!value) return null;
+  const days = daysFromToday(value);
+  if (days < 0) return { label: `Vencido hace ${plural(-days, "día", "días")}`, tone: "danger", rank: 0 };
+  if (days === 0) return { label: "Vence hoy", tone: "danger", rank: 1 };
+  if (days === 1) return { label: "Vence mañana", tone: "warning", rank: 2 };
+  if (days <= DUE_SOON_DAYS) return { label: `Vence en ${plural(days, "día", "días")}`, tone: "warning", rank: 2 };
+  return { label: `Paga el ${formatDay(value)}`, tone: "neutral", rank: 3 };
+}
+/** "hace 12 días", "hoy", "ayer". */
+export const sinceLabel = (value: string) => {
+  const days = -daysFromToday(localDay(new Date(value)));
+  return days <= 0 ? "hoy" : days === 1 ? "ayer" : `hace ${plural(days, "día", "días")}`;
+};
+
 // Los filtros usan dias locales: se envian como instantes para incluir completo el dia "hasta".
 export const localDayRange = (from: string, to: string) => ({
   from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,

@@ -224,6 +224,8 @@ model Customer {
   email    String? // Email opcional
   phone    String? // Teléfono opcional
 
+  paymentDueDate DateTime? @db.Date // Fecha acordada para pagar el fiado (opcional)
+
   movements InventoryMovement[] // Relación inversa: Compras / Salidas asociadas a este cliente
   sales     Sale[]
   payments  CustomerPayment[]
