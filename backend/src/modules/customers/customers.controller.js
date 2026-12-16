@@ -6,6 +6,12 @@ const list = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
+const debtors = async (req, res, next) => {
+  try {
+    res.json({ status: 'success', data: await customersService.listDebtors(req.user.companyId) });
+  } catch (e) { next(e); }
+};
+
 const create = async (req, res, next) => {
   try {
     res.status(201).json({ status: 'success', data: await customersService.createCustomer(req.user.companyId, req.body) });
@@ -37,4 +43,4 @@ const addPayment = async (req, res, next) => {
   } catch (e) { next(e); }
 };
 
-module.exports = { list, create, update, remove, account, addPayment };
+module.exports = { list, debtors, create, update, remove, account, addPayment };

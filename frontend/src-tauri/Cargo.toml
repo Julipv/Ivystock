@@ -1,6 +1,6 @@
 [package]
 name = "ivystock_app"
-version = "1.0.0"
+version = "1.1.0"
 description = "Ivystock: inventario y punto de venta"
 authors = ["Julipv"]
 license = "AGPL-3.0-only"

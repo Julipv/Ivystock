@@ -206,6 +206,7 @@ const submitSyncOperations = async (companyId, nodeId, rawOperations) => {
         payment_method: data.paymentMethod || data.payment_method || 'CASH',
         notes: data.notes ?? undefined,
         paid_amount: data.paidAmount ?? data.paid_amount ?? undefined,
+        down_payment_method: data.downPaymentMethod ?? data.down_payment_method ?? undefined,
         items: data.items || [],
         soldAt: data.soldAt ?? undefined,
       };

@@ -14,6 +14,7 @@ export interface QueuedSale {
     soldAt?: string;
     paymentMethod: string;
     paidAmount?: number;
+    downPaymentMethod?: string;
     customerId?: string | null;
   };
 }

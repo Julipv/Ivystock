@@ -8,7 +8,8 @@
 	import SearchInput from "$lib/components/ui/SearchInput.svelte";
 	import Table from "$lib/components/ui/Table.svelte";
 	import { hasRole, MANAGER_ROLES } from "$lib/components/layout/nav";
-	import { errorMessage, formatCOP } from "$lib/format";
+	import Badge from "$lib/components/ui/Badge.svelte";
+	import { dueStatus, errorMessage, formatCOP } from "$lib/format";
 	import { authStore } from "$lib/stores/auth.store";
 	import CustomerAccount from "$features/customers/CustomerAccount.svelte";
 	import CustomerForm from "$features/customers/CustomerForm.svelte";
@@ -118,6 +119,10 @@
 				<td class="text-right tabular-nums">{customer._count?.sales ?? 0}</td>
 				<td class="text-right tabular-nums {(customer.balance ?? 0) > 0 ? 'font-medium text-warning' : 'text-fg-muted'}">
 					{(customer.balance ?? 0) > 0 ? formatCOP(customer.balance ?? 0) : "—"}
+					{#if (customer.balance ?? 0) > 0 && dueStatus(customer.paymentDueDate)}
+						{@const due = dueStatus(customer.paymentDueDate)!}
+						<span class="mt-1 block"><Badge tone={due.tone}>{due.label}</Badge></span>
+					{/if}
 				</td>
 				<td class="py-1.5 text-right whitespace-nowrap">
 					<Button variant="ghost" onclick={() => (viewing = customer)}>Cuenta</Button>
@@ -137,7 +142,8 @@
 	{@const customer = viewing}
 	<CustomerAccount
 		{customer}
-		onchange={(balance) => (customers = customers.map((c) => (c.id === customer.id ? { ...c, balance } : c)))}
+		onchange={(balance, paymentDueDate) =>
+			(customers = customers.map((c) => (c.id === customer.id ? { ...c, balance, paymentDueDate } : c)))}
 		onclose={() => (viewing = null)}
 	/>
 {/if}

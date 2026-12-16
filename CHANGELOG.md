@@ -2,6 +2,23 @@
 
 Todos los cambios notables se documentan aqui.
 
+## [1.1.0] - 2026-12-16
+
+### Fiados pendientes en el panel
+- El panel principal muestra quiénes deben por compras fiadas, cuánto, desde cuándo (la compra fiada más
+  vieja que sigue sin pagar) y cuándo fue su último abono. Primero salen los vencidos y los que vencen pronto.
+- Fecha de pago acordada por cliente, opcional: se pone, cambia o quita en la cuenta del cliente (desde el
+  panel o desde Clientes). Aviso "Vence en N días" desde 3 días antes, "Vence hoy" y "Vencido hace N días".
+- Al pagar toda la deuda, la fecha de pago se borra sola.
+- En Clientes, la columna "Debe" muestra el mismo aviso de la fecha de pago.
+
+### Abono al fiar
+- En el cobro con "Crédito" aparece "Abona ahora (opcional)": el cliente paga una parte al momento (efectivo,
+  transferencia, tarjeta u otro) y el resto queda debiendo. Ejemplo: compra de $100.000, abona $50.000 y queda
+  un fiado de $50.000.
+- El abono queda en la cuenta del cliente ("Abono al fiar" con el número de la venta), entra al cierre de la caja
+  y el comprobante muestra "Abonó" y el saldo pendiente real. También funciona en cajas secundarias sin conexión.
+
 ## [1.0.0] - 2026-12-06
 
 Primera versión pública. Reúne todo lo construido en las versiones internas (ver *Historial interno* abajo).

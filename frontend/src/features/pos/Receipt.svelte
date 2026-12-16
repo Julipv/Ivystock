@@ -25,6 +25,8 @@
 	const showTax = $derived(company?.ivaResponsible !== false);
 	const discountTotal = $derived(Number(sale.discountTotal ?? 0));
 	const isCredit = $derived(sale.paymentMethod === "CREDIT");
+	// En fiado, paidAmount es lo que abonó al fiar.
+	const downPaid = $derived(isCredit ? Number(sale.paidAmount ?? 0) : 0);
 </script>
 
 {#if layout === "ticket"}
@@ -85,7 +87,11 @@
 			<dt class="pt-1 text-base font-semibold">Total</dt>
 			<dd class="pt-1 text-right text-2xl font-semibold tracking-tight whitespace-nowrap">{formatCOP(sale.total)}</dd>
 			{#if isCredit}
-				<dt class="col-span-2 font-semibold">Venta a crédito: saldo pendiente {formatCOP(sale.total)}</dt>
+				{#if downPaid > 0}
+					<dt class="text-neutral-600">Abonó</dt>
+					<dd class="text-right whitespace-nowrap">{formatCOP(downPaid)}</dd>
+				{/if}
+				<dt class="col-span-2 font-semibold">Venta a crédito: saldo pendiente {formatCOP(Number(sale.total) - downPaid)}</dt>
 			{/if}
 			{#if sale.paidAmount != null && !isCredit}
 				<dt class="text-neutral-600">Recibido</dt>
@@ -171,7 +177,10 @@
 			<dt class="border-t border-neutral-400 pt-1 text-base font-semibold">Total</dt>
 			<dd class="border-t border-neutral-400 pt-1 text-right text-base font-semibold">{formatCOP(sale.total)}</dd>
 			{#if isCredit}
-				<dt class="col-span-2 pt-1 font-semibold">Venta a crédito: saldo pendiente {formatCOP(sale.total)}</dt>
+				{#if downPaid > 0}
+					<dt class="col-span-2 pt-1">Abonó {formatCOP(downPaid)}</dt>
+				{/if}
+				<dt class="col-span-2 pt-1 font-semibold">Venta a crédito: saldo pendiente {formatCOP(Number(sale.total) - downPaid)}</dt>
 			{/if}
 		</dl>
 
