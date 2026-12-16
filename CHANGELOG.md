@@ -2,6 +2,16 @@
 
 Todos los cambios notables se documentan aqui.
 
+## [1.1.0] - 2026-12-16
+
+### Fiados pendientes en el panel
+- El panel principal muestra quiénes deben por compras fiadas, cuánto, desde cuándo (la compra fiada más
+  vieja que sigue sin pagar) y cuándo fue su último abono. Primero salen los vencidos y los que vencen pronto.
+- Fecha de pago acordada por cliente, opcional: se pone, cambia o quita en la cuenta del cliente (desde el
+  panel o desde Clientes). Aviso "Vence en N días" desde 3 días antes, "Vence hoy" y "Vencido hace N días".
+- Al pagar toda la deuda, la fecha de pago se borra sola.
+- En Clientes, la columna "Debe" muestra el mismo aviso de la fecha de pago.
+
 ## [1.0.0] - 2026-12-06
 
 Primera versión pública. Reúne todo lo construido en las versiones internas (ver *Historial interno* abajo).

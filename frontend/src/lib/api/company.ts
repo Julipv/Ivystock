@@ -7,6 +7,8 @@ export interface Customer {
   idNumber: string | null;
   email: string | null;
   phone: string | null;
+  /** Fecha acordada para pagar el fiado (ISO; solo importa el día). */
+  paymentDueDate?: string | null;
   /** Solo en el listado: cuántas ventas tiene asociadas. */
   _count?: { sales: number };
   /** Solo en el listado: lo que debe por ventas a crédito. */
@@ -36,6 +38,18 @@ export interface CustomerAccount {
   payments: CustomerPayment[];
 }
 
+/** Cliente que debe por fiados, para el panel. */
+export interface Debtor {
+  id: string;
+  name: string;
+  phone: string | null;
+  balance: number;
+  /** Fecha de la compra fiada más vieja que sigue sin pagar. */
+  since: string | null;
+  lastPaymentAt: string | null;
+  paymentDueDate: string | null;
+}
+
 export interface CustomerInput {
   name: string;
   idNumber?: string | null;
@@ -54,6 +68,9 @@ export const customersApi = {
   remove: async (id: string): Promise<void> => {
     await api.delete(`/customers/${id}`);
   },
+  debtors: async (): Promise<Debtor[]> => unwrap<Debtor[]>(await api.get("/customers/debtors")),
+  setPaymentDueDate: async (id: string, day: string | null): Promise<Customer> =>
+    unwrap<Customer>(await api.patch(`/customers/${id}`, { paymentDueDate: day })),
   account: async (id: string): Promise<CustomerAccount> => unwrap<CustomerAccount>(await api.get(`/customers/${id}/account`)),
   pay: async (id: string, input: { amount: number; method: CustomerPayment["method"]; notes?: string }): Promise<CustomerPayment> =>
     unwrap<CustomerPayment>(await api.post(`/customers/${id}/payments`, input)),

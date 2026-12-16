@@ -6,6 +6,7 @@ const { runSerializable } = require('../../core/database/serializable');
 const cashService = require('../cash/cash.service');
 const { customerCreateSchema, customerUpdateSchema, paymentSchema } = require('./customers.validators');
 const { balances, balanceOf, creditSalesWhere } = require('./customers.account');
+const { round2 } = require('../sales/sales.validators');
 
 const notFound = () => new AppError('Cliente no encontrado', 404);
 
@@ -30,6 +31,44 @@ const deleteCustomer = async (companyId, id) => {
   }
   const { count } = await repository.deleteCustomer(companyId, id);
   if (count === 0) throw notFound();
+};
+
+// Clientes que deben: saldo, desde cuándo (la compra fiada más vieja sin pagar, aplicando los abonos
+// a las compras más antiguas primero), último abono y fecha de pago acordada.
+const listDebtors = async (companyId) => {
+  const owed = await balances(prisma, companyId);
+  const ids = [...owed].filter(([, balance]) => balance > 0).map(([id]) => id);
+  if (ids.length === 0) return [];
+  const [customers, sales, lastPayments] = await Promise.all([
+    prisma.customer.findMany({ where: { companyId, id: { in: ids } }, select: { id: true, name: true, phone: true, paymentDueDate: true } }),
+    prisma.sale.findMany({
+      where: { ...creditSalesWhere(companyId), customerId: { in: ids } },
+      select: { customerId: true, createdAt: true, total: true, returns: { where: { refundMethod: 'CREDIT' }, select: { total: true } } },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.customerPayment.groupBy({ by: ['customerId'], where: { companyId, customerId: { in: ids } }, _max: { createdAt: true } }),
+  ]);
+  const salesByCustomer = new Map();
+  for (const sale of sales) {
+    if (!salesByCustomer.has(sale.customerId)) salesByCustomer.set(sale.customerId, []);
+    salesByCustomer.get(sale.customerId).push(sale);
+  }
+  const lastPaymentOf = new Map(lastPayments.map((row) => [row.customerId, row._max.createdAt]));
+  const since = (id, balance) => {
+    const list = salesByCustomer.get(id) ?? [];
+    let pending = balance;
+    for (const sale of list) {
+      pending = round2(pending - (Number(sale.total) - sale.returns.reduce((sum, r) => sum + Number(r.total), 0)));
+      if (pending <= 0) return sale.createdAt;
+    }
+    return list.at(-1)?.createdAt ?? null;
+  };
+  return customers
+    .map((customer) => {
+      const balance = owed.get(customer.id);
+      return { ...customer, balance, since: since(customer.id, balance), lastPaymentAt: lastPaymentOf.get(customer.id) ?? null };
+    })
+    .sort((a, b) => b.balance - a.balance);
 };
 
 // Estado de cuenta: saldo, ventas fiadas y abonos.
@@ -74,10 +113,15 @@ const addPayment = ({ companyId, id: userId }, id, body) => {
     const session = method === 'CASH'
       ? await cashService.requireOpenSession(tx, { companyId, userId }, 'Abre la caja antes de recibir un abono en efectivo')
       : await cashService.findOpenSession(tx, { companyId, userId });
-    return tx.customerPayment.create({
+    const payment = await tx.customerPayment.create({
       data: { companyId, customerId: id, createdById: userId, cashSessionId: session?.id ?? null, amount, method, notes: notes || null },
     });
+    // Pagó todo: la fecha de pago acordada ya no aplica.
+    if (round2(balance - amount) <= 0 && customer.paymentDueDate) {
+      await tx.customer.update({ where: { id }, data: { paymentDueDate: null } });
+    }
+    return payment;
   });
 };
 
-module.exports = { createCustomer, listCustomers, updateCustomer, deleteCustomer, getAccount, addPayment };
+module.exports = { createCustomer, listCustomers, listDebtors, updateCustomer, deleteCustomer, getAccount, addPayment };

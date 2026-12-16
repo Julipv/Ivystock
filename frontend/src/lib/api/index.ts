@@ -3,7 +3,7 @@ import { api, unwrap } from "./client";
 import { customersApi, providersApi } from "./company";
 
 export { customersApi, providersApi };
-export type { Customer, CustomerAccount, CustomerInput, CustomerPayment, Provider, ProviderInput } from "./company";
+export type { Customer, CustomerAccount, CustomerInput, CustomerPayment, Debtor, Provider, ProviderInput } from "./company";
 
 export interface ReceiptHeader {
   name: string;
