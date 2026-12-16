@@ -50,9 +50,16 @@ test('computeTotals rejects a discount larger than the line', () => {
 });
 
 test('computeTotals leaves a CREDIT sale unpaid', () => {
-  const totals = computeTotals([{ quantity: 1, unitPrice: 5000, taxRate: 0 }], 'CREDIT', 9000);
+  const totals = computeTotals([{ quantity: 1, unitPrice: 5000, taxRate: 0 }], 'CREDIT');
   assert.equal(totals.paidAmount, 0);
   assert.equal(totals.changeAmount, 0);
+});
+
+test('computeTotals keeps the down payment of a CREDIT sale and rejects paying it all', () => {
+  const totals = computeTotals([{ quantity: 1, unitPrice: 5000, taxRate: 0 }], 'CREDIT', 2000);
+  assert.equal(totals.paidAmount, 2000);
+  assert.equal(totals.changeAmount, 0);
+  assert.throws(() => computeTotals([{ quantity: 1, unitPrice: 5000, taxRate: 0 }], 'CREDIT', 5000), /cobra con otro medio/);
 });
 
 test('mergeItems adds the discounts of repeated products', () => {

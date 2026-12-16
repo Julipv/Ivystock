@@ -12,7 +12,7 @@
 	import { tick } from "svelte";
 	import { ApiError } from "$lib/api/client";
 	import type { Customer } from "$lib/api";
-	import { salesApi, type PaymentMethod } from "$lib/api/sales";
+	import { salesApi, type CreateSalePayload, type PaymentMethod } from "$lib/api/sales";
 	import { UserPlus, X } from "@lucide/svelte";
 	import CustomerForm from "$features/customers/CustomerForm.svelte";
 	import Button from "$lib/components/ui/Button.svelte";
@@ -52,6 +52,9 @@
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 	let paidInput = $state<HTMLInputElement>();
+	let downPayment = $state<number | null>(null);
+	let downMethod = $state<NonNullable<CreateSalePayload["down_payment_method"]>>("CASH");
+	const DOWN_METHODS = ["CASH", "TRANSFER", "CARD", "OTHER"] as const;
 	let sendEmail = $state(false);
 	let emailTo = $state("");
 
@@ -86,6 +89,10 @@
 	const isCash = $derived(method === "CASH");
 	const shortfall = $derived(isCash && paid != null ? total - paid : 0);
 	const needsCustomer = $derived(method === "CREDIT" && !customerId);
+	// Fiado con abono: paga una parte ahora y el resto queda debiendo.
+	const isCredit = $derived(method === "CREDIT");
+	const down = $derived(isCredit && downPayment && downPayment > 0 ? downPayment : 0);
+	const downTooBig = $derived(isCredit && down > 0 && down >= total);
 
 	$effect(() => {
 		if (open && isCash) tick().then(() => paidInput?.select());
@@ -94,7 +101,7 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		const key = cart.idempotencyKey;
-		if (submitting || !key || shortfall > 0 || needsCustomer) return;
+		if (submitting || !key || shortfall > 0 || needsCustomer || downTooBig) return;
 		cart = markSubmitted(cart);
 		submitting = true;
 		error = null;
@@ -104,20 +111,22 @@
 			unitPrice,
 			...(discount ? { discount } : {}),
 		}));
-		const paidAmount = isCash && paid != null ? paid : undefined;
+		const paidAmount = isCash && paid != null ? paid : down > 0 ? down : undefined;
+		const downPaymentMethod = down > 0 ? downMethod : undefined;
 		try {
 			const sale = await salesApi.create({
 				idempotency_key: key,
 				payment_method: method,
 				customer_id: customerId || undefined,
 				paid_amount: paidAmount,
+				down_payment_method: downPaymentMethod,
 				items,
 			});
 			const to = sendEmail ? emailTo.trim() : "";
 			finish(to ? { kind: "sold", sale, emailTo: to, saveEmail: Boolean(selectedCustomer && !selectedCustomer.email) } : { kind: "sold", sale });
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 0 && configService.load().nodeRole === "SECONDARY") {
-				queueOffline(key, items, paidAmount);
+				queueOffline(key, items, paidAmount, downPaymentMethod);
 			} else {
 				if (err instanceof ApiError && err.status >= 400 && err.status < 500) cart = rejectSubmit(cart);
 				if (err instanceof ApiError && err.code === "CASH_SESSION_REQUIRED") {
@@ -136,6 +145,7 @@
 		key: string,
 		items: Array<{ productId: string; quantity: number; unitPrice: number; discount?: number }>,
 		paidAmount: number | undefined,
+		downPaymentMethod: string | undefined,
 	) {
 		const userId = authStore.current().user?.id;
 		if (!userId) {
@@ -145,7 +155,7 @@
 		try {
 			// Misma clave que el intento en línea: si ese intento si llego al servidor, la sincronización no lo duplica.
 			queueStore.enqueue(
-				{ userId, items, soldAt: new Date().toISOString(), paymentMethod: method, paidAmount, customerId: customerId || null },
+				{ userId, items, soldAt: new Date().toISOString(), paymentMethod: method, paidAmount, downPaymentMethod, customerId: customerId || null },
 				key,
 			);
 			discountLocalStock(items);
@@ -158,6 +168,8 @@
 	function finish(result: CheckoutResult) {
 		method = "CASH";
 		paid = null;
+		downPayment = null;
+		downMethod = "CASH";
 		customerId = "";
 		customerQuery = "";
 		sendEmail = false;
@@ -219,6 +231,43 @@
 					{:else}
 						<span class="text-fg-muted">Cambio</span>
 						<span class="text-xl font-semibold tabular-nums">{formatCOP(Math.max(0, -shortfall))}</span>
+					{/if}
+				</p>
+			</div>
+		{/if}
+
+		{#if isCredit}
+			<div class="grid gap-3">
+				<div class="grid gap-3 sm:grid-cols-2">
+					<label class="grid gap-1.5">
+						<span class="text-sm text-fg-muted">Abona ahora (opcional)</span>
+						<input
+							bind:value={downPayment}
+							type="number"
+							min="0"
+							max={total}
+							step="any"
+							inputmode="numeric"
+							class="min-h-11 rounded-lg border border-border bg-bg px-3 text-base tabular-nums text-fg"
+						/>
+					</label>
+					{#if down > 0}
+						<label class="grid gap-1.5">
+							<span class="text-sm text-fg-muted">Medio del abono</span>
+							<select bind:value={downMethod} class="min-h-11 rounded-lg border border-border bg-bg px-3 text-base text-fg">
+								{#each DOWN_METHODS as value (value)}
+									<option {value}>{PAYMENT_LABEL[value]}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+				</div>
+				<p class="flex items-baseline justify-between gap-4" aria-live="polite">
+					{#if downTooBig}
+						<span class="text-danger">Si paga todo, cobra con otro medio en vez de fiar</span>
+					{:else}
+						<span class="text-fg-muted">Queda debiendo</span>
+						<span class="text-xl font-semibold text-warning tabular-nums">{formatCOP(total - down)}</span>
 					{/if}
 				</p>
 			</div>
@@ -311,8 +360,8 @@
 
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (open = false)}>Cancelar</Button>
-		<Button type="submit" form={formId} variant="primary" class="min-w-40" disabled={submitting || shortfall > 0 || needsCustomer}>
-			{submitting ? "Registrando…" : method === "CREDIT" ? `Fiar ${formatCOP(total)}` : `Cobrar ${formatCOP(total)}`}
+		<Button type="submit" form={formId} variant="primary" class="min-w-40" disabled={submitting || shortfall > 0 || needsCustomer || downTooBig}>
+			{submitting ? "Registrando…" : isCredit ? `Fiar ${formatCOP(total - down)}` : `Cobrar ${formatCOP(total)}`}
 		</Button>
 	{/snippet}
 </Modal>

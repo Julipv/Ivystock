@@ -15,7 +15,9 @@ export interface CreateSalePayload {
   customer_id?: string;
   payment_method: PaymentMethod;
   items: SaleItemInput[];
+  /** Efectivo: lo recibido. Fiado: lo que abona al fiar. */
   paid_amount?: number;
+  down_payment_method?: "CASH" | "CARD" | "TRANSFER" | "OTHER";
   notes?: string;
 }
 

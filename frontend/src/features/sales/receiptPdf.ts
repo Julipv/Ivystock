@@ -206,8 +206,13 @@ function draw(doc: jsPDF, sale: Sale, company: ReceiptHeader | null, layout: Pdf
   font(ticket ? 11 : 11, true);
   row("Total", money(sale.total), tx, tw);
   if (isCredit) {
+    const downPaid = Number(sale.paidAmount ?? 0);
+    if (downPaid > 0) {
+      font(9, false);
+      row("Abonó", money(downPaid), tx, tw);
+    }
     font(9, true);
-    para(`Venta a crédito: saldo pendiente ${money(sale.total)}`, "left", tw, tx);
+    para(`Venta a crédito: saldo pendiente ${money(Number(sale.total) - downPaid)}`, "left", tw, tx);
   }
   if (ticket && !isCredit) {
     font(8, false, true);
