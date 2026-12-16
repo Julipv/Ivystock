@@ -12,6 +12,13 @@ Todos los cambios notables se documentan aqui.
 - Al pagar toda la deuda, la fecha de pago se borra sola.
 - En Clientes, la columna "Debe" muestra el mismo aviso de la fecha de pago.
 
+### Abono al fiar
+- En el cobro con "Crédito" aparece "Abona ahora (opcional)": el cliente paga una parte al momento (efectivo,
+  transferencia, tarjeta u otro) y el resto queda debiendo. Ejemplo: compra de $100.000, abona $50.000 y queda
+  un fiado de $50.000.
+- El abono queda en la cuenta del cliente ("Abono al fiar" con el número de la venta), entra al cierre de la caja
+  y el comprobante muestra "Abonó" y el saldo pendiente real. También funciona en cajas secundarias sin conexión.
+
 ## [1.0.0] - 2026-12-06
 
 Primera versión pública. Reúne todo lo construido en las versiones internas (ver *Historial interno* abajo).

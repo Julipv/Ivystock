@@ -41,7 +41,7 @@ const assertCustomer = async (tx, companyId, customerId) => {
 };
 
 const createSale = async (tx, input, resolveCashSessionId) => {
-  const { companyId, userId, nodeId, customer_id, idempotency_key, payment_method, paid_amount, notes, items, offline, soldAt } = input;
+  const { companyId, userId, nodeId, customer_id, idempotency_key, payment_method, paid_amount, down_payment_method, notes, items, offline, soldAt } = input;
   const existing = await tx.sale.findFirst({ where: { companyId, idempotencyKey: idempotency_key }, include: SALE_INCLUDE });
   if (existing) return { sale: existing, created: false };
 
@@ -84,6 +84,22 @@ const createSale = async (tx, input, resolveCashSessionId) => {
       ...(offline ? { createdAt: soldAt ? new Date(soldAt) : new Date(), syncedAt: new Date() } : {}),
     },
   });
+
+  // Abono al fiar: entra como abono del cliente (a la caja de la venta) y el resto queda debiendo.
+  if (payment_method === 'CREDIT' && totals.paidAmount > 0) {
+    await tx.customerPayment.create({
+      data: {
+        companyId,
+        customerId: customer_id,
+        createdById: userId,
+        cashSessionId,
+        amount: totals.paidAmount,
+        method: down_payment_method ?? 'CASH',
+        notes: `Abono al fiar ${salePrefix ?? 'V'}-${nextSaleNumber - 1}`,
+        ...(offline && soldAt ? { createdAt: new Date(soldAt) } : {}),
+      },
+    });
+  }
 
   const discrepancies = lines.flatMap((line) => line.discrepancies);
   if (discrepancies.length) {

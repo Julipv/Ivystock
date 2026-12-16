@@ -20,7 +20,9 @@ const saleSchema = z.object({
   payment_method: z.enum(PAYMENT_METHODS).default('CASH'),
   customer_id: z.string().nullish(),
   idempotency_key: z.string().min(8).max(100).optional(),
+  // En efectivo: lo recibido. En fiado: lo que abona al momento de fiar (el resto queda debiendo).
   paid_amount: z.number().min(0).optional().transform((value) => value === undefined ? value : round2(value)),
+  down_payment_method: z.enum(['CASH', 'CARD', 'TRANSFER', 'OTHER']).optional(),
   notes: z.string().max(500).optional(),
   soldAt: z.iso.datetime().optional(),
 });
@@ -72,7 +74,11 @@ const computeTotals = (lines, paymentMethod, paidAmount) => {
   const total = sum('lineTotal');
   const amounts = { subtotal: sum('base'), taxTotal: sum('tax'), discountTotal: sum('discount'), total, lines: priced };
   if (paymentMethod === 'CREDIT') {
-    return { ...amounts, paidAmount: 0, changeAmount: 0 };
+    const downPayment = paidAmount ?? 0;
+    if (downPayment >= total && total > 0) {
+      throw new AppError('Si paga todo, cobra con otro medio de pago en vez de fiar', 400, 'DOWN_PAYMENT_EXCEEDS_TOTAL');
+    }
+    return { ...amounts, paidAmount: downPayment, changeAmount: 0 };
   }
   if (paymentMethod !== 'CASH') {
     return { ...amounts, paidAmount: total, changeAmount: 0 };
